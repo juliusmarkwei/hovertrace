@@ -2,6 +2,8 @@
 
 Hover over any value in a Next.js app to see where it came from: the live message or API response, the lines of code that changed it, and the database columns and rows behind it.
 
+![Hovering over a live basket total. A panel lists the live price messages, the lines of code and the database columns behind it, and updates as prices change.](docs/demo.gif)
+
 You don't label anything by hand. A build step follows values through your code while you develop, and production builds leave it out.
 
 > Early and experimental. It has been tested with Next.js 16 (Turbopack), React 19, and Prisma 6 and 7. It isn't on npm yet.
