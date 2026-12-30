@@ -55,8 +55,8 @@ If you use middleware for sign-in, let `/api/hovertrace/*` through during develo
 ## Known gaps
 
 - Batch `$transaction([...])` results show no trace
-- Counts built with `x++` or `obj[key] = ...` show no trace
-- Text chosen by a condition or looked up from a value, such as a badge label, may show no trace
+- Values assigned to an object after it is created, such as `totals[key] = price`, show no trace
+- Values set or counted inside an `if` don't show what the condition checked, as in `if (order.status === 'open') count++`
 - A live trace stops at the message and does not show where the sending server got the value
 - Server action results and JSON copies are matched by content, so two identical results can share a trace
 
