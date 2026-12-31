@@ -17,6 +17,12 @@ export interface Library {
 export const ROUTERS = /^(react-router(-dom)?|@remix-run\/react|@tanstack\/react-(router|start))$/
 export const SERVER_FUNCTIONS = /^@tanstack\/(react-)?start$/
 
+const FIRESTORE = /^(@?firebase\/firestore(\/lite)?)$/
+const AXIOS_CALLS = ['default', 'create', 'request', 'get', 'delete', 'head', 'options', 'post', 'put', 'patch', 'postForm', 'putForm', 'patchForm']
+const FIRESTORE_CALLS = [
+  'getDoc', 'getDocs', 'getDocFromCache', 'getDocFromServer', 'getDocsFromCache', 'getDocsFromServer', 'onSnapshot', 'runTransaction',
+]
+
 export const LIBRARIES: Library[] = [
   { name: 'PrismaClient', traces: 'instance', runtime: 'prisma' },
   { name: 'drizzle', from: /^drizzle-orm\//, traces: 'result', runtime: 'drizzle' },
@@ -34,4 +40,8 @@ export const LIBRARIES: Library[] = [
   { name: 'default', from: /^superjson$/, traces: 'value', runtime: 'superjson' },
   { name: 'SuperJSON', from: /^superjson$/, traces: 'value', runtime: 'superjson' },
   { name: 'GraphQLSchema', from: /^graphql$/, traces: 'instance', runtime: 'graphqlSchema' },
+  { name: 'default', from: /^stripe$/, traces: 'instance', runtime: 'stripe' },
+  { name: 'Stripe', from: /^stripe$/, traces: 'instance', runtime: 'stripe' },
+  ...AXIOS_CALLS.map((name): Library => ({ name, from: /^axios$/, traces: 'result', runtime: 'axios' })),
+  ...FIRESTORE_CALLS.map((name): Library => ({ name, from: FIRESTORE, traces: 'result', runtime: 'firestore', with: ['DocumentSnapshot'] })),
 ]

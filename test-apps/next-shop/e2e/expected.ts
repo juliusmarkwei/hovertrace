@@ -98,3 +98,23 @@ export const pages: Record<string, Expected> = {
     '#live-total': ['order_items.product_name', 'order_items.quantity'],
   },
 }
+
+export interface OutsideValue {
+  call: string
+  fields: string[]
+}
+
+const OUTSIDE = '127.0.0.1:4489'
+
+export const outside: Record<string, OutsideValue> = {
+  '#stripe-email': { call: 'Stripe · GET /v1/customers/cus_RmLx42', fields: ['customer.email'] },
+  '#stripe-city': { call: 'Stripe · GET /v1/customers/cus_RmLx42', fields: ['customer.address.city'] },
+  '#stripe-amount .money': { call: 'Stripe · GET /v1/payment_intents/pi_3Q7vB2', fields: ['payment_intent.amount'] },
+  '#fetch-stars': { call: `${OUTSIDE} · GET /repos/7310`, fields: ['stars'] },
+  '#ky-owner': { call: `${OUTSIDE} · GET /repos/7310`, fields: ['owner.login'] },
+  '#ofetch-rate': { call: `${OUTSIDE} · GET /rates`, fields: ['rates.EUR'] },
+  '#axios-high': { call: `${OUTSIDE} · GET /weather/lisbon`, fields: ['today.high'] },
+  '#axios-carrier': { call: `${OUTSIDE} · GET /shipments`, fields: ['[0].carrier'] },
+  '#supabase-1042 .status': { call: 'Supabase · GET /rest/v1/orders', fields: ['orders.status'] },
+  '#supabase-1043 .customer': { call: 'Supabase · GET /rest/v1/orders', fields: ['customers.full_name'] },
+}

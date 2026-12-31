@@ -48,7 +48,20 @@ export interface MessageRead {
   origin?: string
 }
 
-export type Read = DatabaseRead | ResponseRead | MessageRead
+export interface ServiceRead {
+  kind: 'service'
+  service: string
+  method: string | null
+  /** Path on the service, without its query string and with anything that looks like a key removed. */
+  endpoint: string | null
+  object: string | null
+  field: string
+  rowId: string | null
+  value: string | null
+  code: CodeLocation[]
+}
+
+export type Read = DatabaseRead | ResponseRead | MessageRead | ServiceRead
 export type Trace = Record<string, Read[]>
 export type Lookup = (key: string) => Read[]
 export type Reads = Map<string, Read>
@@ -75,6 +88,7 @@ const assignments = shared('assigned', () => new WeakMap<object, Map<string, { v
 
 function identity(read: Read): string {
   if (read.kind === 'message') return `${read.source}|${read.path}|${read.labels.join('|')}|${read.receivedAt}`
+  if (read.kind === 'service') return `${read.service}|${read.method}|${read.endpoint}|${read.object}|${read.field}|${read.rowId}`
   return read.kind === 'database'
     ? `${read.table}|${read.column}|${read.operation}|${read.rowId}`
     : `${read.traceId}|${read.path}`

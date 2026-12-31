@@ -1,4 +1,4 @@
-import type { CodeLocation, DatabaseRead, MessageRead, Read, Trace } from '../tracing/reads.ts'
+import type { CodeLocation, DatabaseRead, MessageRead, Read, ServiceRead, Trace } from '../tracing/reads.ts'
 import { load } from '../tracing/store.ts'
 
 export interface Origins {
@@ -6,6 +6,7 @@ export interface Origins {
   responses: { source: string; path: string }[]
   code: CodeLocation[]
   database: DatabaseRead[]
+  services: ServiceRead[]
 }
 
 const requests = new Map<string, Promise<Read[] | Trace>>()
@@ -33,7 +34,7 @@ function find(id: string, origin = ''): Promise<Read[] | Trace> {
 }
 
 export async function resolveOrigins(id: string): Promise<Origins> {
-  const origins: Origins = { messages: [], responses: [], code: [], database: [] }
+  const origins: Origins = { messages: [], responses: [], code: [], database: [], services: [] }
   const labels = new Set<string>()
   const latest = new Map<string, MessageRead>()
 
@@ -46,6 +47,8 @@ export async function resolveOrigins(id: string): Promise<Origins> {
         origins.messages.push(read)
         const key = `${read.source}|${read.path}`
         if (read.traceId && (latest.get(key)?.receivedAt ?? -Infinity) < read.receivedAt) latest.set(key, read)
+      } else if (read.kind === 'service') {
+        origins.services.push(read)
       } else {
         origins.database.push(read)
       }

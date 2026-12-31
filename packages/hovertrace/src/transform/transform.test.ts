@@ -33,7 +33,7 @@ async function runWith(modules: Record<string, unknown>, source: string, ...args
 
 function columns(value: unknown, key: string): string[] {
   const reads = getLookup(value)?.(key) ?? []
-  return reads.map((read) => (read.kind === 'database' ? `${read.table}.${read.column}#${read.rowId}` : read.kind === 'message' ? `${read.path}=${read.value}` : read.path)).sort()
+  return reads.map((read) => (read.kind === 'database' ? `${read.table}.${read.column}#${read.rowId}` : read.kind === 'message' ? `${read.path}=${read.value}` : read.kind === 'service' ? `${read.service} ${read.object}.${read.field}#${read.rowId}` : read.path)).sort()
 }
 
 const items = [row('items', { id: 1, price: 5, quantity: 2 }), row('items', { id: 2, price: 3, quantity: 1 })]
@@ -206,6 +206,20 @@ test('hands data libraries what they need, from the package the app imports', as
   assert.match(transformer, /^json\.registerCustom/m)
   assert.doesNotMatch(await code(`import { QueryClient } from './query'\nexport const client = new QueryClient()`), /_inspect\.queryClient/)
   assert.doesNotMatch(await code(`import superjson from './superjson'\nexport const t = { transformer: superjson }`), /_inspect\.superjson/)
+})
+
+test('hands outside API clients to their runtime functions', async () => {
+  const code = (source: string) => instrument(source, '/app/outside.ts', '/app')
+  assert.match(await code(`import Stripe from 'stripe'\nexport const stripe = new Stripe(key)`), /_inspect\.stripe\(new Stripe\(key\)\)/)
+  assert.match(await code(`import { Stripe } from 'stripe'\nexport const stripe = new Stripe(key)`), /_inspect\.stripe\(new Stripe\(key\)\)/)
+  const requests = await code(`import axios from 'axios'\nexport const api = axios.create({ baseURL })\nexport const load = () => axios.get(url)`)
+  assert.match(requests, /_inspect\.axios\(axios\.create\(/)
+  assert.match(requests, /_inspect\.axios\(axios\.get\(url\)\)/)
+  const snapshot = await code(`import { doc, getDoc } from 'firebase/firestore'\nexport const load = () => getDoc(doc(db, 'orders', id))`)
+  assert.match(snapshot, /import \{ DocumentSnapshot as (\w+) \} from ["']firebase\/firestore["']/)
+  assert.match(snapshot, /_inspect\.firestore\(getDoc\(.*\), _DocumentSnapshot\)/)
+  assert.doesNotMatch(await code(`import { getDoc } from './firestore'\nexport const load = () => getDoc(id)`), /_inspect\.firestore/)
+  assert.doesNotMatch(await code(`import Stripe from './stripe'\nexport const stripe = new Stripe(key)`), /_inspect\.stripe/)
 })
 
 test('follows values assigned to object keys and array items after the object is made', async () => {

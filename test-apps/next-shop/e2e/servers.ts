@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { connect } from 'node:net'
 import { resolve } from 'node:path'
+import { OUTSIDE_URL } from '../lib/outside-url'
 import { seedMongo } from '../mongo/seed'
 
 const root = resolve(import.meta.dirname, '..')
@@ -40,9 +41,11 @@ export async function startServers(): Promise<() => void> {
   if (!(await isOpen(54329))) throw new Error('The database is not running. Start it with `pnpm db`.')
   if (await mongoReady()) await seedMongo(MONGODB_URL)
   const live = await start(4480, 'tsx', ['live/server.ts'])
+  const outside = await start(Number(new URL(OUTSIDE_URL).port), 'tsx', ['outside/server.ts'])
   const shop = await start(4478, 'next', ['dev', '--hostname', '127.0.0.1', '--port', '4478'])
   return () => {
     live?.kill()
+    outside?.kill()
     shop?.kill()
   }
 }

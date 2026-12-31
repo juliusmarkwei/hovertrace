@@ -85,7 +85,7 @@ export function rewriteBoundaries(program: NodePath<t.Program>, { call }: Builde
       const curried = t.isCallExpression(callee) && callee.arguments.length === 0
       const library = libraryOf(path, curried ? callee.callee : callee)
       if (library?.traces === 'result' && !curried) {
-        path.replaceWith(call(library.runtime, path.node))
+        path.replaceWith(call(library.runtime, path.node, ...companions(program, path, callee, library)))
       } else if (library?.traces === 'argument' && t.isExpression(args[0])) {
         args[0] = call(library.runtime, args[0])
       } else if (t.isIdentifier(callee) && actionModules.has(importSource(path, callee.name) ?? '')) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import { MONGO_PAGES, pages, type Expected } from './expected'
+import { MONGO_PAGES, outside, pages, type Expected } from './expected'
 import { mongoReady, startServers } from './servers'
 
 const mongo = await mongoReady()
@@ -56,6 +56,26 @@ for (const [path, values] of Object.entries(pages)) {
   })
 }
 
+test('values from outside APIs show the service, request, field and id, and no secrets', async (context) => {
+  const values = Object.fromEntries(Object.keys(outside).map((selector) => [selector, []]))
+  const { page, errors } = await open('/outside', values)
+  for (const [selector, { call, fields }] of Object.entries(outside)) {
+    await context.test(selector, async () => {
+      await hover(page, selector)
+      const panel = section(page, 'Outside API')
+      const calls = await panel.locator('p.hovertrace-service').evaluateAll((nodes) =>
+        nodes.map((node) => `${node.firstChild!.textContent} · ${node.querySelector('small')!.textContent}`),
+      )
+      assert.deepEqual(calls, [call])
+      assert.deepEqual((await panel.locator('code').allTextContents()).sort(), [...fields].sort())
+      assert.equal(await section(page, 'Database').count(), 0)
+      assert.doesNotMatch((await panel.textContent())!, /sk_test|secret|access_token|local/)
+    })
+  }
+  assert.deepEqual(errors, [])
+  await page.close()
+})
+
 test('the panel follows a live price while hovering', async () => {
   const selector = '#live-1 .price'
   const { page } = await open('/live', { [selector]: [] })
@@ -80,7 +100,7 @@ test('the panel follows a live price while hovering', async () => {
 test('the panel says when a value has no source', async () => {
   const { page, errors } = await open('/limits', { '#no-source': [] })
   await hover(page, '#no-source')
-  assert.match((await section(page, 'No source found').textContent())!, /Prisma, Drizzle, Kysely, pg and Mongoose queries and live messages/)
+  assert.match((await section(page, 'No source found').textContent())!, /Prisma, Drizzle, Kysely, pg and Mongoose queries, live messages/)
   assert.match((await section(page, 'Code').textContent())!, /app\/limits\/page\.tsx:\d+.*RETURNS_WINDOW/)
   assert.deepEqual(errors, [])
   await page.close()

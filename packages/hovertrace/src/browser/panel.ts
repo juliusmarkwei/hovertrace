@@ -1,7 +1,7 @@
 import { DEFAULT_EDITOR, EDITORS, editorUrl, isEditor, type Editor } from './editors.ts'
 import type { CodeLocation } from '../tracing/reads.ts'
 import type { Origins } from './resolve.ts'
-import { codeList, databaseList, earlierList, element, messageList, type Earlier } from './sections.ts'
+import { codeList, databaseList, earlierList, element, messageList, serviceList, type Earlier } from './sections.ts'
 
 const EDITOR_KEY = 'hovertrace:editor'
 
@@ -15,6 +15,7 @@ const STYLE = `
 .hovertrace pre { margin: 2px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .hovertrace code, .hovertrace a { color: #7fdcb8; }
 .hovertrace p { margin: 2px 0 6px; }
+.hovertrace p.hovertrace-service { margin: 0 0 2px; font-weight: 500; }
 .hovertrace ul { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 2px 0 8px; padding: 0; list-style: none; }
 .hovertrace ul.hovertrace-earlier { flex-direction: column; gap: 0; }
 .hovertrace small { margin-left: 6px; color: #a3b3aa; }
@@ -110,7 +111,7 @@ export function createPanel(configured?: Editor) {
     place(target)
   }
 
-  function show(target: HTMLElement, { messages, responses, code, database }: Origins, earlier: Earlier[] = []) {
+  function show(target: HTMLElement, { messages, responses, code, database, services }: Origins, earlier: Earlier[] = []) {
     const sources = Map.groupBy(responses, ({ source }) => source)
     display(target, [
       ['Live message', messageList(messages)],
@@ -118,6 +119,7 @@ export function createPanel(configured?: Editor) {
       ['Arrived through', [...sources].map(([source, items]) =>
         element('div', element('code', source), element('pre', items.map(({ path }) => path).join('\n'))),
       )],
+      ['Outside API', serviceList(services)],
       ['Code', codeList(code)],
       ['Database', databaseList(database)],
     ])
@@ -130,7 +132,7 @@ export function createPanel(configured?: Editor) {
     gaps.rel = 'noreferrer'
     display(target, [
       ['No source found', [
-        element('p', 'Hovertrace follows Prisma, Drizzle, Kysely, pg and Mongoose queries and live messages. Values from another database or an outside API, and values written in your code, have no source to show yet.'),
+        element('p', 'Hovertrace follows Prisma, Drizzle, Kysely, pg and Mongoose queries, live messages, and JSON from outside APIs, Stripe, Supabase and Firestore. Values from another database, and values written in your code, have no source to show yet.'),
         element('p', gaps),
       ]],
       ['Earlier', earlierList(earlier)],

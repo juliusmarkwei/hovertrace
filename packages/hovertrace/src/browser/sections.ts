@@ -1,4 +1,4 @@
-import type { CodeLocation, DatabaseRead, MessageRead } from '../tracing/reads.ts'
+import type { CodeLocation, DatabaseRead, MessageRead, ServiceRead } from '../tracing/reads.ts'
 
 export interface Earlier {
   text: string
@@ -53,6 +53,22 @@ export function databaseList(reads: DatabaseRead[]): Node[] {
     return element('div', element('code', name), element('ul', ...values))
   })
   return [...columns, ...queryList(reads)]
+}
+
+const fieldOf = ({ object, field }: ServiceRead) => (object ? `${object}.${field}` : field)
+
+export function serviceList(reads: ServiceRead[]): Node[] {
+  const calls = Map.groupBy(reads, ({ service, method, endpoint }) => `${service}\n${[method, endpoint].filter(Boolean).join(' ')}`)
+  return [...calls].map(([call, group]) => {
+    const [service, request] = call.split('\n') as [string, string]
+    const fields = [...Map.groupBy(group, fieldOf)].map(([name, items]) => {
+      const values = items.map(({ value, rowId }) => element('li', value ?? '', element('small', rowId === null ? '' : `id ${rowId}`)))
+      return element('div', element('code', name), element('ul', ...values))
+    })
+    const heading = element('p', service, element('small', request))
+    heading.className = 'hovertrace-service'
+    return element('div', heading, ...fields)
+  })
 }
 
 export function messageList(reads: MessageRead[]): Node[] {

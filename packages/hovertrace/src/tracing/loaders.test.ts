@@ -26,7 +26,7 @@ function compile(source: string, modules: Record<string, unknown> = {}, file = '
 }
 
 const describe = (reads: Read[]) =>
-  reads.map((read) => (read.kind === 'database' ? `${read.table}.${read.column}` : `${read.kind}:${read.path}`)).sort()
+  reads.map((read) => (read.kind === 'database' ? `${read.table}.${read.column}` : read.kind === 'service' ? `service:${read.field}` : `${read.kind}:${read.path}`)).sort()
 
 const columns = (value: unknown, key: string) => describe(getLookup(value)?.(key) ?? [])
 

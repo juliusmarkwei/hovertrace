@@ -109,3 +109,40 @@ createServer((_request, response) => response.end('app')).listen(0, '127.0.0.1',
     server.kill()
   }
 })
+
+test('labels JSON a traced server fetched from an outside API, without its query string', async () => {
+  const root = project({
+    'package.json': '{"type":"module"}',
+    'main.ts': `import { createServer } from 'node:http'
+const upstream = createServer((_request, response) => {
+  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'cus_1', object: 'customer', city: 'Lisbon' }))
+})
+upstream.listen(0, '127.0.0.1', () => {
+  const api = 'http://127.0.0.1:' + (upstream.address() as any).port
+  createServer(async (_request, response) => {
+    const customer = await (await fetch(api + '/v1/customers/cus_1?key=secret')).json()
+    response.end(JSON.stringify({ city: customer.city }))
+  }).listen(0, '127.0.0.1', function (this: any) {
+    console.log(JSON.stringify({ port: this.address().port, upstream: api }))
+  })
+})
+`,
+  })
+  const [command, ...args] = RUNNERS.tsx
+  const server = spawn(command!, [...args, '--import', 'hovertrace/register', 'main.ts'], { cwd: root, env: { ...process.env, NODE_ENV: 'development' } })
+  try {
+    const { port, upstream } = await new Promise<{ port: number; upstream: string }>((done) => server.stdout.on('data', (chunk) => done(JSON.parse(String(chunk)))))
+    const body = await (await fetch(`http://127.0.0.1:${port}/`)).text()
+    assert.equal(body, '{"city":"Lisbon"}')
+    const trace = (await (await fetch(`http://127.0.0.1:${port}/api/hovertrace/${textId(body)}`)).json()) as { city: [{ code: unknown[] }] }
+    assert.deepEqual(trace, {
+      city: [{
+        kind: 'service', service: new URL(upstream).host, method: 'GET', endpoint: '/v1/customers/cus_1', object: null, field: 'city',
+        rowId: 'cus_1', value: 'Lisbon', code: trace.city[0].code,
+      }],
+    })
+    assert.ok(trace.city[0].code.length > 0)
+  } finally {
+    server.kill()
+  }
+})

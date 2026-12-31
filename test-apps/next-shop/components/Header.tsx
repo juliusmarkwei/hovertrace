@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/kysely', label: 'Kysely' },
   { href: '/pg', label: 'pg' },
   { href: '/mongo', label: 'Mongoose' },
+  { href: '/outside', label: 'Outside APIs' },
   { href: '/limits', label: 'Harder cases' },
 ]
 

@@ -10,7 +10,7 @@ import { mark } from './objects.ts'
 import { getArrayReads, getLookup, track, type DatabaseRead, type Read } from './reads.ts'
 
 const describe = (reads: Read[] | undefined) =>
-  (reads ?? []).map((read) => (read.kind === 'database' ? `${read.table}.${read.column}` : `${read.kind}:${read.path}`)).sort()
+  (reads ?? []).map((read) => (read.kind === 'database' ? `${read.table}.${read.column}` : read.kind === 'service' ? `service:${read.field}` : `${read.kind}:${read.path}`)).sort()
 const reads = (value: unknown, key: string) => describe(getLookup(value)?.(key))
 
 function response<T>(body: T, source = '/api/order', traceId = 'content-test'): T {

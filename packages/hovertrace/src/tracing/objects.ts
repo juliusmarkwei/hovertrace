@@ -6,13 +6,12 @@ import { shared } from './shared.ts'
 import { remember } from './content.ts'
 import { linkExecution } from './graphql.ts'
 import { save, textId } from './store.ts'
+import { handOff, isJson, labelOutside, parseJson, patchJsonParse, traceFetches, traceServerResponses } from './fetched.ts'
 
 export const TRACE_HEADER = 'x-hovertrace'
 export const TRACE_PROP = 'data-origin-props'
 
 const MAX_LABEL = 40
-const MAX_TEXT = 2_000_000
-const MAX_HANDOFFS = 20
 
 const untraced = shared('untraced', () => new WeakMap<Trace, CodeLocation>())
 const received = shared('received', () => new WeakMap<object, unknown>())
@@ -113,51 +112,43 @@ function patchResponses() {
       if (Object.keys(trace).length > 0) response.headers.set(TRACE_HEADER, save(trace))
       return response
     }
+    traceServerResponses()
   } else {
     const { json, text } = Response.prototype
     const describe = (response: Response) => {
       const url = new URL(response.url || location.href)
       const sameOrigin = url.origin === location.origin
-      const traced = (sameOrigin || LOOPBACK.has(url.hostname)) && !OWN_PATHS.test(url.pathname)
-      return { url, sameOrigin, traced, source: url.pathname + url.search }
+      const own = sameOrigin || LOOPBACK.has(url.hostname)
+      return { url, sameOrigin, own, traced: own && !OWN_PATHS.test(url.pathname), source: url.pathname + url.search }
     }
     const fromText = (response: Response, body: string): unknown => {
       const { url, sameOrigin, source } = describe(response)
-      const parsed: unknown = JSON.parse(body)
+      const parsed: unknown = parseJson(body)
       const id = response.headers.get(TRACE_HEADER) ?? textId(body.trim())
       return sameOrigin ? receive(parsed, id, source) : receive(parsed, id, url.origin + source, url.origin)
     }
     Response.prototype.json = async function (this: Response) {
       const traceId = this.headers.get(TRACE_HEADER)
       if (traceId) return receive(await json.call(this), traceId, describe(this).source)
-      if (!describe(this).traced) return json.call(this)
+      const { traced, own } = describe(this)
+      if (!traced) return own ? json.call(this) : labelOutside(this, await json.call(this))
       return fromText(this, await text.call(this))
     }
-    const handoffs = new Map<string, unknown>()
     Response.prototype.text = async function (this: Response) {
       const body = await text.call(this)
-      const { traced } = describe(this)
-      const type = this.headers.get('content-type') ?? ''
-      if ((traced || this.headers.has(TRACE_HEADER)) && /json/.test(type) && body.length <= MAX_TEXT) {
+      const { traced, own } = describe(this)
+      if (isJson(this, body)) {
         try {
-          handoffs.delete(body)
-          handoffs.set(body, fromText(this, body))
-          if (handoffs.size > MAX_HANDOFFS) handoffs.delete(handoffs.keys().next().value!)
+          if (traced || this.headers.has(TRACE_HEADER)) handOff(body, fromText(this, body))
+          else if (!own && this.ok) handOff(body, labelOutside(this, parseJson(body)))
         } catch {
           // A body that is not JSON has nothing to follow.
         }
       }
       return body
     }
-    const parse = JSON.parse
-    JSON.parse = function (text: string, reviver?: Parameters<typeof JSON.parse>[1]) {
-      if (reviver === undefined && typeof text === 'string' && handoffs.has(text)) {
-        const value = handoffs.get(text)
-        handoffs.delete(text)
-        return value
-      }
-      return parse.call(JSON, text, reviver)
-    }
+    patchJsonParse()
+    traceFetches()
   }
   return true
 }
