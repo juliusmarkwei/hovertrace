@@ -1,0 +1,30 @@
+{
+  "name": "try-shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n web,api \"vite\" \"tsx watch api/server.ts\"",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "tsx --test e2e/try.test.ts"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  }
+}

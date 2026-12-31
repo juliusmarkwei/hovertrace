@@ -1,6 +1,7 @@
 import Module, { register } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { compile, isAppFile } from './compile.ts'
+import { shared } from '../../tracing/shared.ts'
 import { traceServer } from './server.ts'
 
 type Loader = (module: Module & { _compile(code: string, file: string): void }, file: string) => void
@@ -24,6 +25,9 @@ function traceRequire(root: string) {
 }
 
 export function start(root: string) {
+  const started = shared('serverTracing', () => ({ on: false }))
+  if (started.on) return
+  started.on = true
   register('./hooks.js', import.meta.url, { data: { root } })
   if (process.features.require_module) traceRequire(root)
   else console.warn('Hovertrace needs Node 22.12 or later to trace CommonJS files. ES modules are still traced.')

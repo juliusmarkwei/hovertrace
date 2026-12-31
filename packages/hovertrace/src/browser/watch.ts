@@ -13,8 +13,8 @@ function buildEditor(): string | undefined {
   }
 }
 
-export function watch(): () => void {
-  const panel = createPanel(configuredEditor(buildEditor(), 'HOVERTRACE_EDITOR'))
+export function watch(editor?: string): () => void {
+  const panel = createPanel(configuredEditor(editor ?? buildEditor(), 'HOVERTRACE_EDITOR'))
   let current: Element | null = null
   let pinned = false
   const refresh = () => current instanceof HTMLElement && !pinned && void render(current)

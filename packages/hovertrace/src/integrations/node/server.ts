@@ -43,7 +43,7 @@ function patchStringify() {
   } as typeof JSON.stringify
 }
 
-function answer(request: http.IncomingMessage, response: http.ServerResponse): boolean {
+export function answer(request: http.IncomingMessage, response: http.ServerResponse): boolean {
   const id = ROUTE.exec(request.url ?? '')?.[1]
   if (!id || (request.method !== 'GET' && request.method !== 'OPTIONS')) return false
   response.setHeader('x-hovertrace-version', VERSION)
