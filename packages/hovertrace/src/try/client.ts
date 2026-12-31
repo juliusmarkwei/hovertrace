@@ -11,6 +11,8 @@ export const CLIENT_PATHS: Record<string, string> = {
   inspector: 'browser/inspector.js',
 }
 
+export const CLIENT_FOLDERS = ['tracing', 'browser', 'databases', 'services']
+
 export const ownFile = (specifier: string): string | undefined => {
   const name = /^hovertrace\/(\w+)$/.exec(specifier)?.[1]
   return name && Object.hasOwn(CLIENT_PATHS, name) ? CLIENT_PATHS[name] : undefined
@@ -38,7 +40,7 @@ export function prepareClient(root: string): Client {
   const directory = join(base, VERSION)
   const created = [cache, base].find((folder) => !existsSync(folder))
   mkdirSync(directory, { recursive: true })
-  for (const folder of ['tracing', 'browser', 'databases']) {
+  for (const folder of CLIENT_FOLDERS) {
     cpSync(join(DIST, folder), join(directory, folder), { recursive: true, filter: (file) => !/\.test\.|\.d\.ts$|\.map$/.test(file) })
   }
   writeFileSync(join(directory, 'package.json'), '{"type":"module"}\n')
