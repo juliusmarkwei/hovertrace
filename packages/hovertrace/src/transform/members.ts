@@ -9,7 +9,7 @@ type Member = t.MemberExpression & { property: t.Expression }
 const isWrapper = (node: t.Node) =>
   t.isTSNonNullExpression(node) || t.isTSAsExpression(node) || t.isTSSatisfiesExpression(node) || t.isTSTypeAssertion(node) || t.isParenthesizedExpression(node)
 
-function isWritten(member: NodePath<t.MemberExpression>): boolean {
+export function isWritten(member: NodePath<t.MemberExpression>): boolean {
   let path: NodePath = member
   while (path.parentPath && isWrapper(path.parent)) path = path.parentPath
   const { parent, node } = path

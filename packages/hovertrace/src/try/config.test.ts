@@ -7,20 +7,22 @@ import { state } from './server.ts'
 import { wrapViteConfig } from './vite.ts'
 
 const react = { name: 'vite:react' } as Plugin
-const names = (config: UserConfig) => (config.plugins as Plugin[]).map((plugin) => plugin.name)
+const names = (config: UserConfig) => (config.plugins as Plugin[]).flat().map((plugin) => plugin.name)
 
 test('puts Hovertrace first in a Vite config object, function or promise', async () => {
   delete process.env.HOVERTRACE_TRY_CLIENT
-  assert.deepEqual(names(await (wrapViteConfig({ plugins: [react] }) as Promise<UserConfig>)), ['hovertrace', 'vite:react'])
-  assert.deepEqual(names(await (wrapViteConfig(Promise.resolve({})) as Promise<UserConfig>)), ['hovertrace'])
+  assert.deepEqual(names(await (wrapViteConfig({ plugins: [react] }) as Promise<UserConfig>)), ['hovertrace', 'hovertrace:compiled', 'vite:react'])
+  assert.deepEqual(names(await (wrapViteConfig(Promise.resolve({})) as Promise<UserConfig>)), ['hovertrace', 'hovertrace:compiled'])
   const fromFunction = wrapViteConfig(() => ({ plugins: [react] })) as (env: object) => Promise<UserConfig>
-  assert.deepEqual(names(await fromFunction({ command: 'serve' })), ['hovertrace', 'vite:react'])
+  assert.deepEqual(names(await fromFunction({ command: 'serve' })), ['hovertrace', 'hovertrace:compiled', 'vite:react'])
   assert.deepEqual(names(await fromFunction({ command: 'build' })), ['vite:react'])
 })
 
 test('leaves a Vite config that already has Hovertrace alone', async () => {
   const config = { plugins: [{ name: 'hovertrace' } as Plugin, react] }
   assert.equal(await (wrapViteConfig(config) as Promise<UserConfig>), config)
+  const nested = { plugins: [[{ name: 'hovertrace' } as Plugin, { name: 'hovertrace:compiled' } as Plugin], react] }
+  assert.equal(await (wrapViteConfig(nested) as Promise<UserConfig>), nested)
 })
 
 test('points Vite at the copied client files when the app has no Hovertrace', async () => {
@@ -35,6 +37,7 @@ test('points Vite at the copied client files when the app has no Hovertrace', as
         ['true', '/app/node_modules/.cache/hovertrace/1.0.0/tracing/runtime.js'],
         ['false', '/app/node_modules/.cache/hovertrace/1.0.0/tracing/element.js'],
         ['false', '/app/node_modules/.cache/hovertrace/1.0.0/browser/inspector.js'],
+        ['false', '/app/node_modules/.cache/hovertrace/1.0.0/browser/mount.js'],
       ],
     )
   } finally {

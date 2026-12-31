@@ -5,6 +5,8 @@
   "keywords": [
     "nextjs",
     "vite",
+    "vue",
+    "svelte",
     "prisma",
     "drizzle",
     "kysely",
@@ -50,6 +52,10 @@
       "types": "./dist/browser/inspector.d.ts",
       "default": "./dist/browser/inspector.js"
     },
+    "./panel": {
+      "types": "./dist/browser/mount.d.ts",
+      "default": "./dist/browser/mount.js"
+    },
     "./route": {
       "types": "./dist/integrations/route.d.ts",
       "default": "./dist/integrations/route.js"
@@ -73,7 +79,8 @@
   "dependencies": {
     "@babel/core": "^7.29.0",
     "@babel/plugin-transform-modules-commonjs": "^7.29.17",
-    "@babel/plugin-transform-typescript": "^7.29.20"
+    "@babel/plugin-transform-typescript": "^7.29.20",
+    "@jridgewell/trace-mapping": "^0.3.31"
   },
   "peerDependencies": {
     "next": ">=16",
@@ -102,15 +109,20 @@
     "rxjs": "^7.8.2",
     "stripe": "^23.4.0",
     "superjson": "^2.2.7",
+    "svelte": "^5.64.0",
     "tsx": "^4.23.18",
     "typescript": "^5.9.3",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "vue": "^3.5.48"
   },
   "peerDependenciesMeta": {
     "next": {
       "optional": true
     },
     "vite": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }

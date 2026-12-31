@@ -19,7 +19,7 @@ function clientAliases(): Plugin | undefined {
 }
 
 const hasHovertrace = (plugins: PluginOption[]) =>
-  plugins.some((plugin) => typeof plugin === 'object' && plugin !== null && !Array.isArray(plugin) && 'name' in plugin && plugin.name === 'hovertrace')
+  plugins.flat(Infinity as 1).some((plugin) => typeof plugin === 'object' && plugin !== null && !Array.isArray(plugin) && 'name' in plugin && plugin.name === 'hovertrace')
 
 async function withPlugins(pending: UserConfig | Promise<UserConfig>, env: Env | undefined): Promise<UserConfig> {
   const config = await pending

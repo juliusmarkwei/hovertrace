@@ -15,6 +15,8 @@ export { axios } from '../services/axios.ts'
 export { firestore } from '../services/firestore.ts'
 export { stripe } from '../services/stripe.ts'
 export { all, resultOf, settled } from './promises.ts'
+export { stateMember, svelteContent, svelteDep, svelteDerived, svelteGet, svelteInit, svelteSet, svelteSource, svelteText } from './svelte.ts'
+export { vueComputed, vueOrigin, vueProp, vueRef } from './vue.ts'
 export { assigned, box, from, guard, length, member, merge, passthrough, reference, updated } from './reads.ts'
 
 export function locations(file: string, label: string, lines: [number, string][]): CodeLocation[] {

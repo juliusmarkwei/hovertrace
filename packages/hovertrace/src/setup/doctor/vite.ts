@@ -1,5 +1,5 @@
-import { findViteEntry, firstExisting, hasServer, installedVersion, major, REGISTER, VITE_CONFIGS, VITE_ROOTS, type Package } from '../detect.ts'
-import { findInspector, read, rendersInspector, type Checks } from './checks.ts'
+import { findViteEntry, firstExisting, hasServer, installedVersion, major, REGISTER, VITE_CONFIGS, VITE_ROOTS, viteFramework, type Package } from '../detect.ts'
+import { findInspector, findSource, mountsPanel, read, rendersInspector, type Checks } from './checks.ts'
 import { checkApi } from './server.ts'
 import { isFramework, isHovertrace, readViteConfig, type Proxy } from './vite-config.ts'
 
@@ -45,6 +45,18 @@ function checkInspector(root: string, checks: Checks) {
   else checks.problem(entry ? `${entry} does not render <Inspector />.` : 'No app entry renders <Inspector />.', fix)
 }
 
+function checkPanel(root: string, checks: Checks) {
+  const entry = findViteEntry(root)
+  if (entry && mountsPanel(read(root, entry))) {
+    checks.ok(`mountPanel() is called in ${entry}.`)
+    return
+  }
+  const elsewhere = findSource(root, ['src'], mountsPanel)
+  const fix = 'Call mountPanel() from "hovertrace/panel" once, after mounting your app, or run hovertrace init.'
+  if (elsewhere) checks.ok(`mountPanel() is called in ${elsewhere}.`)
+  else checks.problem(entry ? `${entry} does not call mountPanel().` : 'No app entry calls mountPanel().', fix)
+}
+
 function checkProxies(proxies: Proxy[], scripts: Record<string, string>, api: string[], checks: Checks) {
   for (const { path, target } of proxies) checks.note(`server.proxy sends ${path} to ${target}.`)
   const traced = Object.keys(scripts).filter((name) => scripts[name]!.includes(REGISTER))
@@ -61,7 +73,8 @@ export function checkVite(root: string, { packages, scripts }: Package, checks: 
 
   checks.group = 'Setup'
   const proxies = checkConfig(root, checks)
-  checkInspector(root, checks)
+  if (viteFramework(packages) === 'react') checkInspector(root, checks)
+  else checkPanel(root, checks)
   const api = hasServer(packages) ? checkApi(scripts, checks) : []
   checks.group = 'Data sources'
   checkProxies(proxies, scripts, api, checks)

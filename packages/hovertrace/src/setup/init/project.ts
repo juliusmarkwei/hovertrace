@@ -23,10 +23,12 @@ import {
   SetupError,
   VITE_CONFIGS,
   VITE_ROOTS,
+  viteFramework,
   type Package,
   type PackageManager,
 } from '../detect.ts'
 import { editConfig, editEntry, editLayout, editViteConfig } from './edit.ts'
+import { editPanelEntry } from './panel.ts'
 
 export { SetupError }
 
@@ -123,26 +125,36 @@ function planVite(root: string, { packages, scripts }: Package): Plan {
     plan.changes.push({ file: typescript ? 'vite.config.ts' : 'vite.config.mjs', content, created: true })
   }
 
-  const manual = 'render <Inspector /> from "hovertrace/inspector" once, next to your app.'
+  const framework = viteFramework(packages)
   const entry = findViteEntry(root)
-  const layout = entry ? undefined : firstExisting(root, VITE_ROOTS)
-  if (entry) edit(entry, 'hovertrace/inspector', editEntry, manual)
-  else if (layout && readFileSync(join(root, layout), 'utf8').includes('<body')) edit(layout, 'hovertrace/inspector', editLayout, manual)
-  else plan.manual.push(`App entry: ${manual}`)
+  if (framework === 'react') {
+    const manual = 'render <Inspector /> from "hovertrace/inspector" once, next to your app.'
+    const layout = entry ? undefined : firstExisting(root, VITE_ROOTS)
+    if (entry) edit(entry, 'hovertrace/inspector', editEntry, manual)
+    else if (layout && readFileSync(join(root, layout), 'utf8').includes('<body')) edit(layout, 'hovertrace/inspector', editLayout, manual)
+    else plan.manual.push(`App entry: ${manual}`)
+  } else {
+    const manual = 'call mountPanel() from "hovertrace/panel" once, after mounting your app.'
+    if (entry) edit(entry, 'hovertrace/panel', editPanelEntry, manual)
+    else if (packages['@sveltejs/kit']) plan.manual.push('src/routes/+layout.svelte: call mountPanel() from "hovertrace/panel" in onMount.')
+    else plan.manual.push(`App entry: ${manual}`)
+  }
 
   const api = hasServer(packages)
   if (api) planApi(root, plan, scripts)
 
-  if (!typescript) plan.notes.push('This app has no tsconfig.json. Only values in .ts and .tsx files are followed so far.')
+  const files = { react: '.ts and .tsx', vue: '.ts and .vue', svelte: '.ts and .svelte' }[framework]
+  if (!typescript) plan.notes.push(`This app has no tsconfig.json. Only values in ${files} files are followed so far.`)
+  const state = { react: 'React state and Zustand', vue: 'Vue refs, computed values and Pinia setup stores', svelte: '$state, $derived and props' }[framework]
   const databases = hasDatabase(packages)
   if (packages['@react-router/dev'] || packages['@tanstack/react-start']) {
     plan.notes.push('Loader data read with useLoaderData() or the loaderData prop shows the database columns behind it.')
     if (!databases) plan.notes.push(`${NO_DATABASE} Without one of them, loader values show no database source.`)
   } else if (api) {
-    plan.notes.push('Live messages, React state, Zustand and values from the API server in this folder are followed.')
+    plan.notes.push(`Live messages, ${state} and values from the API server in this folder are followed.`)
     if (!databases) plan.notes.push(`${NO_DATABASE} Only their values show a database source so far.`)
   } else {
-    plan.notes.push('Live messages, React state and Zustand are followed. For database values from your own API server, run npx hovertrace init in its folder too.')
+    plan.notes.push(`Live messages, ${state} are followed. For database values from your own API server, run npx hovertrace init in its folder too.`)
   }
   if (api) plan.notes.push('Keep the production start command unchanged.')
   return plan

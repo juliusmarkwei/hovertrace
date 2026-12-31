@@ -1,14 +1,18 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
+import type { EncodedSourceMap } from '@jridgewell/trace-mapping'
 import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 import { configuredEditor, type HovertraceOptions } from '../browser/editors.ts'
 import { load } from '../tracing/store.ts'
-import { instrument } from '../transform/index.ts'
+import { instrument, instrumentWithMap } from '../transform/index.ts'
 import { VERSION } from '../version.ts'
 
 export type { Editor, HovertraceOptions } from '../browser/editors.ts'
 
 const ROUTE = /^\/api\/hovertrace\/([^/?#]+)/
+const SKIPPED = [/\/node_modules\//, /[?&](raw|url|worker|sharedworker|inline)\b/]
+const COMPILED = /\.(vue|svelte)(\?|$)|\.svelte\.[jt]s(\?|$)/
 
 function proxyOrigins(config: ResolvedConfig): string[] {
   const origins = Object.values(config.server.proxy ?? {}).map((entry) => {
@@ -33,7 +37,9 @@ function resolvable(root: string, name: string): boolean {
 
 function prebundled(root: string): string[] {
   if (!resolvable(root, 'hovertrace/runtime')) return []
-  return resolvable(root, 'react') ? ['hovertrace/runtime', 'hovertrace/element', 'hovertrace/inspector'] : ['hovertrace/runtime']
+  return resolvable(root, 'react')
+    ? ['hovertrace/runtime', 'hovertrace/element', 'hovertrace/inspector', 'hovertrace/panel']
+    : ['hovertrace/runtime', 'hovertrace/panel']
 }
 
 async function askBackends(origins: string[], id: string): Promise<unknown> {
@@ -49,9 +55,52 @@ async function askBackends(origins: string[], id: string): Promise<unknown> {
   return undefined
 }
 
-export function hovertrace(options: HovertraceOptions = {}): Plugin {
+/** Moves `plugin` after the one named `name`, so it sees that plugin's output whatever order the app lists them in. */
+function runAfter(plugins: Plugin[], plugin: Plugin, name: string) {
+  const own = plugins.indexOf(plugin)
+  const other = plugins.findIndex((item) => item.name === name)
+  if (own === -1 || other === -1 || own > other) return
+  plugins.splice(own, 1)
+  plugins.splice(other, 0, plugin)
+}
+
+function readSource(file: string, fallback: string | null | undefined): string | undefined {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch {
+    return fallback ?? undefined
+  }
+}
+
+export function hovertrace(options: HovertraceOptions = {}): Plugin[] {
   let config: ResolvedConfig
-  return {
+  let react = true
+  const compiled: Plugin = {
+    name: 'hovertrace:compiled',
+    apply: 'serve',
+    enforce: 'post',
+    configResolved(resolved) {
+      runAfter(resolved.plugins as Plugin[], compiled, 'vite-plugin-svelte:compile-module')
+    },
+    transform: {
+      filter: { id: { include: COMPILED, exclude: [...SKIPPED, /[?&]type=style\b/, /[?&]lang\.css\b/] } },
+      handler(code, id) {
+        const file = id.replace(/\?.*$/, '')
+        if (!/^import .* from ['"](svelte\/internal\/client|vue)['"]/m.test(code)) return undefined
+        const map = JSON.parse(JSON.stringify(this.getCombinedSourcemap())) as EncodedSourceMap
+        const source = readSource(file, map.sourcesContent?.[0])
+        if (source === undefined) return undefined
+        try {
+          const result = instrumentWithMap(code, file, config.root, new Set(), false, { compiled: { map, source }, react: false })
+          return { code: result.code, map: result.map as never }
+        } catch (error) {
+          this.warn(`Hovertrace left ${file} as it is: ${error instanceof Error ? error.message : String(error)}`)
+          return undefined
+        }
+      },
+    },
+  }
+  const main: Plugin = {
     name: 'hovertrace',
     apply: 'serve',
     enforce: 'pre',
@@ -66,6 +115,7 @@ export function hovertrace(options: HovertraceOptions = {}): Plugin {
     },
     configResolved(resolved) {
       config = resolved
+      react = resolvable(resolved.root, 'react')
     },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
@@ -84,10 +134,11 @@ export function hovertrace(options: HovertraceOptions = {}): Plugin {
       })
     },
     transform: {
-      filter: { id: { include: /\.tsx?(\?|$)/, exclude: [/\/node_modules\//, /[?&](raw|url|worker|sharedworker|inline)\b/] } },
+      filter: { id: { include: /\.tsx?(\?|$)/, exclude: [...SKIPPED, /\.svelte\.ts(\?|$)/, /[?&](vue|svelte)\b/] } },
       handler(code, id) {
-        return instrument(code, id.replace(/\?.*$/, ''), config.root)
+        return instrument(code, id.replace(/\?.*$/, ''), config.root, new Set(), false, { react })
       },
     },
   }
+  return [main, compiled]
 }

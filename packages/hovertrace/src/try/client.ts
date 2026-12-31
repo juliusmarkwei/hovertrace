@@ -9,6 +9,7 @@ export const CLIENT_PATHS: Record<string, string> = {
   runtime: 'tracing/runtime.js',
   element: 'tracing/element.js',
   inspector: 'browser/inspector.js',
+  panel: 'browser/mount.js',
 }
 
 export const CLIENT_FOLDERS = ['tracing', 'browser', 'databases', 'services']
