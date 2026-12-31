@@ -49,8 +49,8 @@ importers:
         specifier: ^10.1.0
         version: 10.1.0
       hovertrace:
-        specifier: ^0.4.0
-        version: 0.4.0(react@19.3.1)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.18))
+        specifier: ^0.5.0
+        version: 0.5.0(react@19.3.1)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.18))
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
@@ -826,8 +826,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hovertrace@0.4.0:
-    resolution: {integrity: sha512-8imPcPtfZQ6y9C13KFAkIpXywPCrEDWEgCKFwmHgpG2JX2JsXDgHtyOb2Z1LCU7ucNcs1ANygRLZJO6uefLwnQ==}
+  hovertrace@0.5.0:
+    resolution: {integrity: sha512-Gn+NjFlAzffatNzGPrVs8HwT76cxEizDwq1Ulr/sKLJpi4lcqvV16RJoz/kyPPfop/QjD06S5NXtwroPsKWpnw==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -1872,7 +1872,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hovertrace@0.4.0(react@19.3.1)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.18)):
+  hovertrace@0.5.0(react@19.3.1)(vite@8.4.6(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.18)):
     dependencies:
       '@babel/core': 7.29.21
       '@babel/plugin-transform-modules-commonjs': 7.29.17(@babel/core@7.29.21)
