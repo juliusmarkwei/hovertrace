@@ -17,6 +17,7 @@ export default async function LimitsPage() {
     const paid = await tx.order.findUniqueOrThrow({ where: { id: 1042 } })
     return paid.status
   })
+  const [batchOrder] = await prisma.$transaction([prisma.order.findUniqueOrThrow({ where: { id: 1042 } })])
   const copy = JSON.parse(JSON.stringify(order)) as typeof order
 
   return (
@@ -29,6 +30,8 @@ export default async function LimitsPage() {
         <dd id="raw-sql">{raw?.city}</dd>
         <dt>Read in a transaction</dt>
         <dd id="transaction">{paidStatus}</dd>
+        <dt>Read in a batch transaction</dt>
+        <dd id="batch-transaction">{batchOrder.status}</dd>
         <dt>Copied through JSON</dt>
         <dd id="json-copy">{copy.status}</dd>
         <dt>Number kept in React state</dt>

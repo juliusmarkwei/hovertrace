@@ -189,7 +189,6 @@ In your code:
 - Mongoose: no query text; `$group` only after `$match`, `$sort`, `$limit` or `$skip`; models made with `connection.model()` and cursors are not followed
 - Apollo Client results are only followed in its development build, the default in Vite and Next.js dev. Not followed: urql Graphcache, Apollo Server's own `typeDefs`/`resolvers` option (use `makeExecutableSchema`), async resolvers for scalar GraphQL fields, batched GraphQL requests, tRPC `httpBatchStreamLink` and `.output()` validators that copy data. A per-query TanStack Query `structuralSharing` setting turns tracing off for that query.
 - Drizzle 1.0 (still a release candidate) runs normally but its values show no source. With Drizzle 0.45, `db.batch()` and relational `extras` show none either. SQLite and MySQL are only covered by code tests, not a real database.
-- Batch `$transaction([...])` results show no trace
 - Vue: text at a component root, `v-text`/`v-html`, and scalars assigned into `reactive()` objects or option stores are not followed. Svelte: `a?.b.c` chains through `$state`, `{@html}`, `{#await}` values and scalars assigned straight from `await` are not followed.
 - Firestore is only covered by code tests with a fake SDK, not the emulator. Cached Next.js fetches and redirected requests show no method.
 - `hovertrace try` needs a Vite config file, follows only Node processes started by your command, and relies on Vite and Next.js internals: if they change, the app runs without tracing

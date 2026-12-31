@@ -46,6 +46,7 @@ export const pages: Record<string, Expected> = {
     '#async-number': total,
     '#raw-sql': ['customers.city'],
     '#transaction': ['orders.status'],
+    '#batch-transaction': ['orders.status'],
     '#json-copy': ['orders.status'],
     '#state-number span': ['count(orders)'],
   },

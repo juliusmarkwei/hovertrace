@@ -6,7 +6,10 @@ import { getArrayReads, getLookup, type Read } from '../tracing/reads.ts'
 
 type Row = Record<string, unknown>
 const tick = () => new Promise((done) => setTimeout(done, 1))
-const lazy = (start: () => Promise<unknown>) => ({ then: (resolve?: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => start().then(resolve, reject) }) as PromiseLike<unknown>
+/** Prisma's batch $transaction reads each query's internal request instead of awaiting it, so `then` never runs. */
+const REQUEST = Symbol('request')
+const lazy = (start: () => Promise<unknown>) =>
+  ({ [REQUEST]: start, then: (resolve?: (value: unknown) => unknown, reject?: (error: unknown) => unknown) => start().then(resolve, reject) }) as PromiseLike<unknown>
 
 function fakeClient() {
   const driver = {
@@ -49,8 +52,14 @@ function fakeClient() {
     order: {
       findMany: ({ status }: { status: string }) => lazy(() => run(`SELECT id, order_status FROM orders WHERE order_status = $1 -- ${status}`, [{ id: 1, status }])),
       findUnique: ({ id }: { id: number }) => lazy(() => batched(`SELECT id FROM orders WHERE id = $1 -- ${id}`, { id, status: 'paid' })),
+      findUniqueOrThrow: ({ id }: { id: number }) => lazy(() => batched(`SELECT id FROM orders WHERE id = $1 -- ${id}`, { id, status: 'paid' })),
       count: () => lazy(() => run('SELECT COUNT(*) FROM orders', 3)),
     },
+    $executeRaw: () => lazy(() => run("UPDATE orders SET note = 'seen' WHERE id = 1042", 1)),
+    $transaction: (work: unknown) =>
+      Array.isArray(work)
+        ? Promise.all(work.map((query) => (query as Record<symbol, () => Promise<unknown>>)[REQUEST]!()))
+        : (work as (tx: unknown) => unknown)(undefined),
   }
 }
 
@@ -121,4 +130,57 @@ test('labels $queryRaw rows with the columns Postgres reports through the pg ada
   assert.deepEqual(describe('city'), ['customers.city'])
   assert.deepEqual(describe('n'), ['raw SQL.n'])
   assert.deepEqual(row, { city: 'Lisbon', n: 2 })
+})
+
+test('labels values from a batch $transaction like standalone queries', async () => {
+  const client = prisma(fakeClient())
+  const [order] = (await client.$transaction([client.order.findUniqueOrThrow({ id: 1042 })])) as Row[]
+  assert.equal(order!.status, 'paid')
+  const read = getLookup(order)?.('status')[0]
+  assert.ok(read?.kind === 'database' && read.table === 'orders' && read.column === 'order_status' && read.rowId === '1042')
+  assert.deepEqual(sqlAt(order, 'status'), ['SELECT id FROM orders WHERE id = $1 -- 1042'])
+})
+
+test('labels every value in a batch $transaction, dropping SQL it cannot attribute', async () => {
+  const client = prisma(fakeClient())
+  const [rows, order, count] = (await client.$transaction([
+    client.order.findMany({ status: 'paid' }),
+    client.order.findUniqueOrThrow({ id: 1042 }),
+    client.order.count(),
+  ])) as [Row[], Row, number]
+  assert.equal(rows[0]!.status, 'paid')
+  assert.equal(order.status, 'paid')
+  assert.equal(count, 3)
+  for (const row of [rows[0], order]) {
+    const read = getLookup(row)?.('status')[0]
+    assert.ok(read?.kind === 'database' && read.table === 'orders' && read.column === 'order_status')
+    assert.deepEqual(sqlAt(row, 'status'), [])
+  }
+})
+
+test('records the SQL of a count in a batch $transaction on its own', async () => {
+  const client = prisma(fakeClient())
+  const promise = client.$transaction([client.order.count()])
+  assert.deepEqual(await promise, [3])
+  assert.deepEqual(sqlOf(settled(promise, '0')), ['SELECT COUNT(*) FROM orders'])
+})
+
+test('passes a failed batch $transaction through unchanged', async () => {
+  const fake = fakeClient()
+  const failure = new Error('transaction failed')
+  const client = prisma({ ...fake, $transaction: (_work: unknown) => Promise.reject(failure) })
+  await assert.rejects(client.$transaction([client.order.findUniqueOrThrow({ id: 1042 })]), failure)
+})
+
+test('drops the SQL of a traced query batched with an untraced one', async () => {
+  const client = prisma(fakeClient())
+  const [order, updated] = (await client.$transaction([
+    client.order.findUniqueOrThrow({ id: 1042 }),
+    client.$executeRaw(),
+  ])) as [Row, number]
+  assert.equal(order.status, 'paid')
+  assert.equal(updated, 1)
+  const read = getLookup(order)?.('status')[0]
+  assert.ok(read?.kind === 'database' && read.table === 'orders' && read.column === 'order_status' && read.rowId === '1042')
+  assert.deepEqual(sqlAt(order, 'status'), [])
 })

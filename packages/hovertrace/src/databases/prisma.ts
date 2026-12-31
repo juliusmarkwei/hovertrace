@@ -4,7 +4,7 @@ import {
   type QueryLog,
 } from './database.ts'
 import { untracedQuery } from './pg.ts'
-import { promises, throughCallback } from '../tracing/promises.ts'
+import { promises, settled, throughCallback } from '../tracing/promises.ts'
 import { isPlainObject, setArrayReads, track, type DatabaseQuery } from '../tracing/reads.ts'
 import { shared } from '../tracing/shared.ts'
 
@@ -140,9 +140,18 @@ function observe(log: QueryLog, batched: boolean, start: () => Promise<unknown>)
   return promise
 }
 
+interface TracedQuery {
+  /** The query Prisma itself must receive; a batch $transaction reads its internal request, bypassing `then`. */
+  original: object
+  label: (value: unknown) => unknown
+  log: QueryLog
+}
+
+const tracedQueries = shared('prismaTracedQueries', () => new WeakMap<object, TracedQuery>())
+
 function wrapPromise(promise: object, wrap: (value: unknown) => unknown, log: QueryLog, batched: boolean): object {
   let started: Promise<unknown> | undefined
-  return new Proxy(promise, {
+  const wrapped = new Proxy(promise, {
     get(target, key) {
       const member: unknown = Reflect.get(target, key)
       if (typeof member !== 'function') return member
@@ -153,6 +162,31 @@ function wrapPromise(promise: object, wrap: (value: unknown) => unknown, log: Qu
       }
     },
   })
+  tracedQueries.set(wrapped, { original: promise, label: wrap, log })
+  return wrapped
+}
+
+/**
+ * A batch $transaction([...]) executes each query's internal request itself, so the labelling in `then` never runs.
+ * Hand Prisma the original queries and label each result the way awaiting it on its own would have. SQL is kept
+ * only for a batch holding a single query: with companions, traced or not (a raw $executeRaw is unwrapped), a
+ * statement cannot be attributed to one query, so it is dropped, as for batched findUnique.
+ */
+function batchTransaction(member: Callable, target: object, work: unknown[], options: unknown[]): unknown {
+  const queries = work.map((query) => (isObject(query) ? tracedQueries.get(query) : undefined))
+  const traced = queries.filter((query): query is TracedQuery => query !== undefined)
+  if (traced.length === 0) return member.call(target, work, ...options)
+  const originals = work.map((query, index) => queries[index]?.original ?? query)
+  const start = () => member.call(target, originals, ...options) as Promise<unknown>
+  const running =
+    traced.length === 1 && work.length === 1
+      ? observe(traced[0]!.log, true, start)
+      : (traced.forEach((query) => ignoreQueries(query.log)), withQueryLog(queryLog(), start))
+  const result = running.then((results) =>
+    Array.isArray(results) ? results.map((value, index) => queries[index]?.label(value) ?? value) : results,
+  )
+  promises.set(result, (index) => (index === undefined ? [] : settled(work[Number(index)])))
+  return result
 }
 
 function wrapClient<T extends object>(client: T, models: Models, transaction = false): T {
@@ -192,7 +226,9 @@ function wrapClient<T extends object>(client: T, models: Models, transaction = f
         return (work: unknown, ...options: unknown[]) =>
           typeof work === 'function'
             ? throughCallback((inner: object) => work(wrapClient(inner, models, true)), (traced) => member.call(target, traced, ...options))
-            : member.call(target, work, ...options)
+            : Array.isArray(work)
+              ? batchTransaction(member as Callable, target, work, options)
+              : member.call(target, work, ...options)
       }
       const name = typeof key === 'string' ? names.get(key) : undefined
       return name && typeof member === 'object' && member !== null ? wrapDelegate(member, name) : member
