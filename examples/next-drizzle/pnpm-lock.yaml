@@ -34,8 +34,8 @@ importers:
         specifier: ^19.0.0
         version: 19.3.0(@types/react@19.3.4)
       hovertrace:
-        specifier: ^0.5.0
-        version: 0.5.0(next@16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^0.6.0
+        version: 0.6.0(next@16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
@@ -767,8 +767,8 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
-  hovertrace@0.5.0:
-    resolution: {integrity: sha512-Gn+NjFlAzffatNzGPrVs8HwT76cxEizDwq1Ulr/sKLJpi4lcqvV16RJoz/kyPPfop/QjD06S5NXtwroPsKWpnw==}
+  hovertrace@0.6.0:
+    resolution: {integrity: sha512-fGgsLY8CZNq6y+tDvtQTF1f6d9Cus1ind5MJzIu8UdPMgP74kyGgYFTF7hJQwaBIAO7BupZpxDqXxG9UE60FWQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -777,6 +777,8 @@ packages:
       vite: '>=7'
     peerDependenciesMeta:
       next:
+        optional: true
+      react:
         optional: true
       vite:
         optional: true
@@ -1452,14 +1454,15 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  hovertrace@0.5.0(next@16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  hovertrace@0.6.0(next@16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@babel/core': 7.29.21
       '@babel/plugin-transform-modules-commonjs': 7.29.17(@babel/core@7.29.21)
       '@babel/plugin-transform-typescript': 7.29.20(@babel/core@7.29.21)
-      react: 19.3.1
+      '@jridgewell/trace-mapping': 0.3.31
     optionalDependencies:
       next: 16.5.3(@babel/core@7.29.21)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react: 19.3.1
     transitivePeerDependencies:
       - supports-color
 
