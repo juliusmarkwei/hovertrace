@@ -4,12 +4,15 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { doctor, formatReport } from './setup/doctor/index.ts'
 import { planSetup, SetupError, type Plan } from './setup/init/project.ts'
+import { runTry } from './try/run.ts'
 
 const USAGE = `Usage: hovertrace init [--dry-run]
        hovertrace doctor [--url <dev server address>]
+       hovertrace try -- <dev command>
 
   init     sets up Hovertrace in the Next.js app, Vite app or Node server in this folder
   doctor   checks the setup in this folder and says how to fix each problem
+  try      runs your dev command with Hovertrace added, without changing any file
 
   --dry-run  show what init would change without changing anything
   --url      also check that the dev server at this address answers Hovertrace`
@@ -58,6 +61,15 @@ function doctorFlags(flags: string[]): { url?: string } | null {
 }
 
 async function main([command, ...flags]: string[]) {
+  if (command === 'try') {
+    try {
+      process.exitCode = await runTry(flags, process.cwd())
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error)
+      process.exitCode = 1
+    }
+    return
+  }
   const options = command === 'doctor' ? doctorFlags(flags) : null
   const isInit = command === 'init' && flags.every((flag) => flag === '--dry-run')
   if (!isInit && !options) {

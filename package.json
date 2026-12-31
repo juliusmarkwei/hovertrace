@@ -11,7 +11,7 @@
     "live": "pnpm --filter next-shop live",
     "test": "pnpm build:tracer && pnpm --filter hovertrace test",
     "typecheck": "pnpm -r typecheck",
-    "test:browser": "pnpm --filter next-shop test:browser && pnpm --filter vite-shop test:browser && pnpm --filter rr-shop test:browser && pnpm --filter start-shop test:browser",
+    "test:browser": "pnpm --filter next-shop test:browser && pnpm --filter vite-shop test:browser && pnpm --filter rr-shop test:browser && pnpm --filter start-shop test:browser && pnpm --filter try-shop test:browser",
     "test:production": "pnpm --filter next-shop build && pnpm --filter next-shop test:production && pnpm --filter vite-shop test:production && pnpm --filter rr-shop test:production && pnpm --filter start-shop test:production"
   },
   "license": "MIT",
