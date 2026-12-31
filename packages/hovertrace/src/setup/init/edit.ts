@@ -1,6 +1,6 @@
 import { parseSync, traverse, types as t } from '@babel/core'
 
-interface Insertion {
+export interface Insertion {
   at: number
   text: string
 }
@@ -12,13 +12,13 @@ export function parse(source: string, file: string): t.File {
   return ast
 }
 
-function insert(source: string, insertions: Insertion[]): string {
+export function insert(source: string, insertions: Insertion[]): string {
   return [...insertions]
     .sort((first, second) => second.at - first.at)
     .reduce((text, { at, text: added }) => text.slice(0, at) + added + text.slice(at), source)
 }
 
-function importLine(ast: t.File, source: string, name: string, module: string, commonJs = false): Insertion {
+export function importLine(ast: t.File, source: string, name: string, module: string, commonJs = false): Insertion {
   const first = ast.program.body.find((node) => t.isImportDeclaration(node))
   const sample = first ? source.slice(first.start!, first.end!) : source
   const quote = sample.includes("'") && !(first && sample.includes('"')) ? "'" : '"'

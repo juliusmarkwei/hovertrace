@@ -249,7 +249,8 @@ test('route, Vite plugin and package agree on the version header', async () => {
   const { hovertrace } = await import('../../integrations/vite.ts')
   type Middleware = (request: { url: string }, response: { statusCode: number; setHeader(name: string, value: string): void; end(body: string): void }, next: () => void) => void
   let middleware: Middleware | undefined
-  const plugin = hovertrace() as unknown as { configureServer(server: unknown): void }
+  const plugin = (hovertrace() as unknown as { configureServer?(server: unknown): void }[]).find((item) => item.configureServer)!
+  assert.ok(plugin.configureServer)
   plugin.configureServer({ middlewares: { use: (handler: Middleware) => (middleware = handler) } })
   const headers: Record<string, string> = {}
   const response = { statusCode: 0, setHeader: (name: string, value: string) => (headers[name] = value), end() {} }

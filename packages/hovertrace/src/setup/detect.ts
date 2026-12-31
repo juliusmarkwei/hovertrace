@@ -5,6 +5,7 @@ export class SetupError extends Error {}
 
 export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun'
 export type Kind = 'next' | 'vite' | 'server'
+export type ViteFramework = 'react' | 'vue' | 'svelte'
 
 const LOCKFILES = [
   ['pnpm-lock.yaml', 'pnpm'],
@@ -130,5 +131,13 @@ export function detectKind({ packages, scripts }: Package): Kind | undefined {
   if (hasServer(packages) || (scripts.dev && RUNNER.test(scripts.dev))) return 'server'
   return undefined
 }
+
+export function viteFramework(packages: Record<string, string>): ViteFramework {
+  if (packages['@vitejs/plugin-vue'] || packages.vue) return 'vue'
+  if (packages['@sveltejs/vite-plugin-svelte'] || packages['@sveltejs/kit'] || packages.svelte) return 'svelte'
+  return 'react'
+}
+
+export const PANEL = 'hovertrace/panel'
 
 export const NO_PROJECT = 'This folder has no Next.js app, Vite app or Node server. If you use a monorepo, run this inside the app folder.'

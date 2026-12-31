@@ -20,7 +20,7 @@ function isHost(name: t.JSXOpeningElement['name']): boolean {
   return t.isJSXIdentifier(name) && /^[a-z]/.test(name.name)
 }
 
-export function rewriteExpressions(program: NodePath<t.Program>, builder: Builder) {
+export function rewriteExpressions(program: NodePath<t.Program>, builder: Builder, react = true) {
   const { call, location, thunk, generated } = builder
   const done = new WeakSet<t.Node>()
 
@@ -75,7 +75,7 @@ export function rewriteExpressions(program: NodePath<t.Program>, builder: Builde
     JSXElement: {
       exit(path) {
         const { node } = path
-        if (done.has(node) || isRaw(node.openingElement.name) || !isInsideBody(path)) return
+        if (!react || done.has(node) || isRaw(node.openingElement.name) || !isInsideBody(path)) return
         done.add(node)
         const attributes = isHost(node.openingElement.name) ? [] : node.openingElement.attributes
         const values = attributes.flatMap((attribute) => {

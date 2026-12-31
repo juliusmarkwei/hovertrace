@@ -2,12 +2,18 @@ import { types as t, type NodePath } from '@babel/core'
 
 export type Builder = ReturnType<typeof createBuilder>
 
-export function createBuilder(program: NodePath<t.Program>, source: string, file: string, label: string) {
+/** Maps a position in the code being rewritten to a line of the file the developer wrote, when a framework compiled it first. */
+export interface Original {
+  source: string
+  line: (line: number, column: number) => number | undefined
+}
+
+export function createBuilder(program: NodePath<t.Program>, source: string, file: string, label: string, original?: Original) {
   const runtime = program.scope.generateUidIdentifier('inspect')
   const react = program.scope.generateUidIdentifier('inspectReact')
   let usesReact = false
   const locations = program.scope.generateUidIdentifier('locations')
-  const sourceLines = source.split('\n')
+  const sourceLines = (original?.source ?? source).split('\n')
   const lines = new Map<number, number>()
   const generated = new WeakSet<t.Node>()
 
@@ -19,8 +25,14 @@ export function createBuilder(program: NodePath<t.Program>, source: string, file
     return t.callExpression(callee, args)
   }
 
-  function location(node: t.Node): t.Expression {
-    const line = findLine(node)
+  function lineOf(node: t.Node): number | undefined {
+    const start = findStart(node)
+    return start && (original ? original.line(start.line, start.column) : start.line)
+  }
+
+  /** Where the node was written, or else where the first of `fallbacks` that maps to a line was. */
+  function location(node: t.Node, ...fallbacks: t.Node[]): t.Expression {
+    const line = [node, ...fallbacks].reduce<number | undefined>((found, item) => found ?? lineOf(item), undefined)
     if (line === undefined) return t.identifier('undefined')
     if (!lines.has(line)) lines.set(line, lines.size)
     return t.memberExpression(t.cloneNode(locations), t.numericLiteral(lines.get(line)!), true)
@@ -65,11 +77,11 @@ function children(node: t.Node): t.Node[] {
   })
 }
 
-function findLine(node: t.Node): number | undefined {
-  if (node.loc) return node.loc.start.line
+function findStart(node: t.Node): t.SourceLocation['start'] | undefined {
+  if (node.loc) return node.loc.start
   for (const child of children(node)) {
-    const line = findLine(child)
-    if (line !== undefined) return line
+    const start = findStart(child)
+    if (start !== undefined) return start
   }
   return undefined
 }
@@ -92,7 +104,7 @@ export function hasHookCall(node: t.Node): boolean {
   return children(node).some(hasHookCall)
 }
 
-function mustStayInline(node: t.Node): boolean {
+export function mustStayInline(node: t.Node): boolean {
   if (t.isAwaitExpression(node) || t.isYieldExpression(node) || isHookCall(node)) return true
   if (t.isFunction(node)) return false
   return children(node).some(mustStayInline)

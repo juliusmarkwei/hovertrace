@@ -35,15 +35,19 @@ export const rendersInspector = (source: string) => source.includes('hovertrace/
 
 const SKIPPED = /(^|[\\/])(node_modules|\.next|dist|build|\.git)([\\/]|$)/
 
-export function findInspector(root: string, folders: string[]): string | undefined {
+export const mountsPanel = (source: string) => source.includes('hovertrace/panel') && /\bmountPanel\s*\(/.test(source)
+
+export function findSource(root: string, folders: string[], matches: (source: string) => boolean): string | undefined {
   for (const folder of folders) {
     if (!existsSync(join(root, folder))) continue
     const files = readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
-      .filter((file) => /\.[jt]sx?$/.test(file) && !SKIPPED.test(file))
+      .filter((file) => /\.([jt]sx?|vue|svelte)$/.test(file) && !SKIPPED.test(file))
       .map((file) => join(folder, file))
       .sort()
-    const found = files.find((file) => rendersInspector(read(root, file)))
+    const found = files.find((file) => matches(read(root, file)))
     if (found) return found
   }
   return undefined
 }
+
+export const findInspector = (root: string, folders: string[]) => findSource(root, folders, rendersInspector)

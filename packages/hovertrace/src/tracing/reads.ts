@@ -72,6 +72,35 @@ const lookups = shared('lookups', () => new WeakMap<object, Lookup>())
 const arrayReads = shared('arrayReads', () => new WeakMap<object, Read[]>())
 const derivedReads = shared('derivedArrayReads', () => new WeakMap<object, Read[]>())
 const assignments = shared('assigned', () => new WeakMap<object, Map<string, { value: unknown; reads: Read[] }>>())
+const assignHooks = shared('assignHooks', () => new WeakMap<object, AssignHook>())
+const unwrappers = shared('unwrappers', () => new Set<(value: object) => unknown>())
+
+export type AssignHook = (key: string, operator: string, value: unknown, reads: Read[]) => void
+
+/** Lets a framework's reactive wrappers, such as Vue's `reactive()` or Svelte's `$state`, be read as the object they wrap. */
+export function addUnwrap(unwrap: (value: object) => unknown) {
+  unwrappers.add(unwrap)
+}
+
+function unwrapped(target: object): object | undefined {
+  for (const unwrap of unwrappers) {
+    let raw: unknown
+    try {
+      raw = unwrap(target)
+    } catch {
+      continue
+    }
+    if (typeof raw !== 'object' || raw === null || raw === target) continue
+    if (Array.isArray(raw) && untracked(() => (target as unknown[]).length !== raw.length)) return undefined
+    return raw
+  }
+  return undefined
+}
+
+/** Keeps `target.key = value` for objects that are not plain, such as Vue refs. */
+export function onAssign(target: object, hook: AssignHook) {
+  assignHooks.set(target, hook)
+}
 
 function identity(read: Read): string {
   if (read.kind === 'message') return `${read.source}|${read.path}|${read.labels.join('|')}|${read.receivedAt}`
@@ -129,6 +158,10 @@ function capture<T>(evaluate: () => T, location: CodeLocation | undefined): Box<
   }
 }
 
+export function isTracing(): boolean {
+  return active.frame !== null
+}
+
 export function untracked<T>(evaluate: () => T): T {
   const parent = active.frame
   active.frame = null
@@ -140,7 +173,9 @@ export function untracked<T>(evaluate: () => T): T {
 }
 
 function useArray(value: unknown) {
-  if (active.frame && Array.isArray(value) && arrayReads.has(value)) (active.frame.arrays ??= new Set()).add(value)
+  if (!active.frame || typeof value !== 'object' || value === null) return
+  const array = arrayReads.has(value) ? value : unwrapped(value)
+  if (Array.isArray(array) && arrayReads.has(array)) (active.frame.arrays ??= new Set()).add(array)
 }
 
 /**
@@ -219,7 +254,12 @@ export function setLookup(target: object, lookup: Lookup) {
 export function getLookup(target: unknown): Lookup | undefined {
   if (typeof target !== 'object' || target === null) return undefined
   const lookup = lookups.get(target)
-  return lookup || !assignments.has(target) ? lookup : (key) => assignedReads(target, key) ?? []
+  if (lookup) return lookup
+  if (assignments.has(target)) return (key) => assignedReads(target, key) ?? []
+  const raw = unwrappers.size > 0 ? unwrapped(target) : undefined
+  const inner = raw && lookups.get(raw)
+  if (!raw || !inner) return undefined
+  return (key) => (untracked(() => Object.is(Reflect.get(raw, key), Reflect.get(target, key))) ? inner(key) : [])
 }
 
 export function setArrayReads(target: object, reads: Read[]) {
@@ -229,12 +269,18 @@ export function setArrayReads(target: object, reads: Read[]) {
 
 /** Reads behind an array as a whole: its source, such as the query that returned it, or else what computed it. */
 export function getArrayReads(target: object): Read[] | undefined {
-  return arrayReads.get(target) ?? derivedReads.get(target)
+  const reads = arrayReads.get(target) ?? derivedReads.get(target)
+  if (reads || unwrappers.size === 0) return reads
+  const raw = unwrapped(target)
+  return raw && (arrayReads.get(raw) ?? derivedReads.get(raw))
 }
 
 /** Only the source of an array, not the values read while computing it, which say nothing about its rows once it leaves this process. */
 export function getSourceReads(target: object): Read[] | undefined {
-  return arrayReads.get(target)
+  const reads = arrayReads.get(target)
+  if (reads || unwrappers.size === 0) return reads
+  const raw = unwrapped(target)
+  return raw && arrayReads.get(raw)
 }
 
 const OPERATORS: Record<string, (left: never, right: never) => unknown> = {
@@ -278,6 +324,11 @@ function stored(target: object, key: string, operator: string, right: unknown): 
 }
 
 function record(target: unknown, key: unknown, operator: string, right: unknown, reads: Read[]) {
+  const hook = typeof target === 'object' && target !== null ? assignHooks.get(target) : undefined
+  if (hook) {
+    if (typeof key === 'string' || typeof key === 'number') hook(String(key), operator, right, reads)
+    return
+  }
   if ((typeof key !== 'string' && typeof key !== 'number') || key === '__proto__' || !isAssignable(target)) return
   const name = String(key)
   const descriptor = Object.getOwnPropertyDescriptor(target, name)
