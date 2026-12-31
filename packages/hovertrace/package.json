@@ -1,6 +1,6 @@
 {
   "name": "hovertrace",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Hover over any value in a Next.js or Vite app to see the code, API and database columns it came from.",
   "keywords": [
     "nextjs",
