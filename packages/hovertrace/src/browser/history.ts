@@ -16,13 +16,21 @@ function textOf(target: Element): string {
 export function createHistory(selector: string, onChange: (target: Element) => void) {
   const values = new WeakMap<Element, Values>()
 
+  const seed = (root: ParentNode, at: number) => {
+    const found = root instanceof Element && root.matches(selector) ? [root] : []
+    for (const target of [...found, ...root.querySelectorAll(selector)]) {
+      if (!values.has(target)) values.set(target, { current: { text: textOf(target), at }, earlier: [] })
+    }
+  }
+
   const observer = new MutationObserver((records) => {
     const changed = new Set<Element>()
-    for (const { target } of records) {
+    const at = Date.now()
+    for (const { target, addedNodes } of records) {
       const traced = (target instanceof Element ? target : target.parentElement)?.closest(selector)
       if (traced) changed.add(traced)
+      for (const node of addedNodes) if (node instanceof Element) seed(node, at)
     }
-    const at = Date.now()
     for (const target of changed) {
       const text = textOf(target)
       const known = values.get(target)
@@ -33,6 +41,7 @@ export function createHistory(selector: string, onChange: (target: Element) => v
     }
   })
 
+  seed(document.body, Date.now())
   observer.observe(document.body, {
     subtree: true,
     childList: true,

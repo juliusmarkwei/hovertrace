@@ -12,21 +12,26 @@ The package lives in `packages/hovertrace/src/`, in one folder per job:
 
 | Path | What it does |
 |---|---|
-| `transform/` | Build step that rewrites app code so values can be followed. `libraries.ts` is the list of supported libraries; `members.ts`, `guards.ts` and `hooks.ts` follow object keys, `if` conditions and custom hooks. |
-| `tracing/` | What rewritten code calls while the app runs: `reads.ts` records which sources a calculation read, `objects.ts` follows values through objects, props and responses, `boundaries.ts` handles React state, Zustand and server actions, `json.ts` JSON copies and live messages, `loaders.ts` loader data, `content.ts` recognises copies of responses made by client libraries, `clients.ts` hooks TanStack Query, Apollo Client and superjson, `graphql.ts` follows GraphQL resolvers, `store.ts` keeps traces. `element.ts` is the only part that needs React, so servers without it can be traced. |
+| `transform/` | Build step that rewrites app code so values can be followed. `libraries.ts` is the list of supported libraries; `members.ts`, `guards.ts` and `hooks.ts` follow object keys, `if` conditions and custom hooks; `vue.ts` and `svelte.ts` rewrite compiled Vue and Svelte output. |
+| `tracing/` | What rewritten code calls while the app runs: `reads.ts` records which sources a calculation read, `objects.ts` follows values through objects, props and responses, `boundaries.ts` handles React state, Zustand and server actions, `json.ts` JSON copies and live messages, `loaders.ts` loader data, `content.ts` recognises copies of responses made by client libraries, `clients.ts` hooks TanStack Query, Apollo Client and superjson, `graphql.ts` follows GraphQL resolvers, `fetched.ts` labels JSON from outside APIs, `vue.ts` and `svelte.ts` are the Vue and Svelte runtime, `store.ts` keeps traces. `element.ts` is the only part that needs React, so servers without it can be traced. |
 | `databases/` | Label database results with table, column, row and SQL: `prisma.ts`, `drizzle.ts`, `kysely.ts`, `pg.ts`, `mongoose.ts`, the Postgres catalog lookup in `catalog.ts`, and shared helpers in `database.ts` |
-| `browser/` | The panel shown on hover: `inspector.tsx`, `watch.ts`, `panel.ts`, `sections.ts`, editor links and earlier values |
+| `services/` | Label outside API results: service names, PostgREST, Stripe, axios, Firestore, and `secrets.ts`, which keeps keys and tokens out |
+| `browser/` | The panel shown on hover: `inspector.tsx` for React, `mount.ts` for any framework, `watch.ts`, `panel.ts`, `sections.ts`, editor links and earlier values |
 | `integrations/` | Hook the build step into Next.js (`next.ts`, `loader.ts`, `route.ts`) and Vite (`vite.ts`), and trace a separate Node API server (`register.ts`, `node/`) |
 | `setup/` | The `hovertrace init` and `hovertrace doctor` commands, and the project detection they share |
+| `try/` | `hovertrace try`: runs a dev command with Hovertrace injected through Node module hooks, without changing files |
 
 Apps used to test all of it, with no Hovertrace labels in their code:
 
 | Path | What it is |
 |---|---|
-| `test-apps/next-shop/` | Next.js with Prisma, Drizzle, Kysely, pg and Mongoose |
+| `test-apps/next-shop/` | Next.js with Prisma, Drizzle, Kysely, pg, Mongoose, and outside APIs served by a fake server in `outside/` |
 | `test-apps/vite-shop/` | Vite with live prices, an order from Express and Hono API servers, and TanStack Query, SWR, tRPC, Apollo and urql pages served by `api/data.ts` |
 | `test-apps/rr-shop/` | React Router in framework mode, with loaders |
 | `test-apps/start-shop/` | TanStack Start, with server functions |
+| `test-apps/vue-shop/` | Vue 3 with Pinia and an Express + Drizzle API |
+| `test-apps/svelte-shop/` | Svelte 5 with runes and an Express + Drizzle API |
+| `test-apps/try-shop/`, `test-apps/try-next/` | Vite and Next.js apps with no Hovertrace setup, run through `hovertrace try` |
 
 `examples/` holds small apps for users to copy. They install Hovertrace from npm and are not part of the workspace.
 

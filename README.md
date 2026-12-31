@@ -1,16 +1,24 @@
 # Hovertrace
 
-Hover over any value in a Next.js, Vite, React Router or TanStack Start app to see where it came from: the live message or API response, the lines of code that changed it, and the database columns and rows behind it, even when they were read by a separate API server.
+Hover over any value in a React, Vue or Svelte app (Next.js, Vite, React Router or TanStack Start) to see where it came from: the live message or API response, the lines of code that changed it, and the database columns and rows behind it, even when they were read by a separate API server or came from an outside API like Stripe or Supabase.
 
 ![Hovering over a live basket total. A panel lists the live price messages, the lines of code and the database columns behind it, and updates as prices change.](docs/demo.gif)
 
 You don't label anything by hand. A build step follows values through your code while you develop, and production builds leave it out.
 
-> Early and experimental. It has been tested with Next.js 16 (Turbopack and webpack), Vite 8, React Router 7, TanStack Start 1, React 19, Prisma 6 and 7, Drizzle 0.45, Kysely 0.29, pg 8 (Postgres) and Mongoose 8 (MongoDB 8).
+> Early and experimental. It has been tested with Next.js 16 (Turbopack and webpack), Vite 8, React Router 7, TanStack Start 1, React 19, Vue 3.5, Svelte 5, Prisma 6 and 7, Drizzle 0.45, Kysely 0.29, pg 8 (Postgres) and Mongoose 8 (MongoDB 8).
 
 ## Try it
 
-The quickest way is an example in [`examples/`](examples): copy one, then run `pnpm install` and `pnpm dev`. Their database runs inside Node, so nothing else is needed.
+In your own app, without changing any file:
+
+```sh
+npx hovertrace try -- pnpm dev   # or: npx hovertrace try -- next dev / vite / react-router dev
+```
+
+This runs your usual dev command with Hovertrace added: the Vite plugin or `withHovertrace` is applied while your config loads, TypeScript API servers your command starts are traced, and the panel appears on every page. Stop the command and your project is exactly as it was. It refuses build and start commands. When you want it on every time, run `npx hovertrace init`.
+
+Or start from an example. Copy one from [`examples/`](examples), then run `pnpm install` and `pnpm dev`. Their database runs inside Node, so nothing else is needed.
 
 | Example | Shows |
 |---|---|
@@ -45,6 +53,26 @@ npx hovertrace init   # add --dry-run to see the changes first
 ```
 
 It installs Hovertrace with the package manager your app already uses. In a Next.js app, `init` wraps your config, creates one route and adds the panel to your root layout. In a Vite app (including React Router and TanStack Start), it adds the plugin to your config and the panel next to your app. When the Vite app and an Express or Hono API share one folder, it also sets up the API's dev script. It keeps your formatting, and tells you if something has to be done by hand. Running it twice is safe.
+
+<details>
+<summary>Set up Vue or Svelte by hand</summary>
+
+Add the plugin before the framework plugin, and mount the panel once after mounting your app. `hovertrace/panel` doesn't need React.
+
+```ts
+// vite.config.ts
+plugins: [hovertrace(), vue()] // or [hovertrace(), svelte()]
+
+// src/main.ts
+import { mountPanel } from 'hovertrace/panel'
+
+createApp(App).mount('#app') // or mount(App, { target })
+mountPanel()
+```
+
+Vue 3 needs `@vitejs/plugin-vue`; Svelte 5 needs runes and `@sveltejs/vite-plugin-svelte`. Code links point at the `.vue`, `.svelte` or `.svelte.ts` file you wrote. In SvelteKit, call `mountPanel()` in `onMount` in your root `+layout.svelte`.
+
+</details>
 
 ### Check your setup
 
@@ -127,10 +155,19 @@ Databases, with the SQL and timing of each query:
 - Plain `pg` `Pool` and `Client` queries, labelled with the table and column Postgres reports for each result column. Raw SQL through Prisma `$queryRaw` (with `@prisma/adapter-pg`) and Drizzle on node-postgres is labelled the same way.
 - Mongoose models: `find`, `findOne`, `findById` (lean or not), `populate`, `countDocuments` and `$group` totals, as `collection.field` with the document `_id`
 
+Outside APIs, in their own "Outside API" section, never with headers, query strings, request bodies or anything that looks like a key:
+
+- JSON from `fetch` in server code (including through ky, ofetch and axios, with its Node adapter), and from other hosts in the browser, with the service, method, path and field
+- Supabase `from(table).select()` rows as `table.column` with the row id, including embedded tables, plus Auth and Storage results
+- Stripe SDK results as `object.field` with the object's id and API path
+- Firestore `getDoc`, `getDocs` and `onSnapshot` data as `collection.field` with the document id
+
 Frameworks and data fetching:
 
 - Server components, client props, API routes and server actions in Next.js
 - Loader data in React Router and TanStack Start
+- Vue 3 templates: refs, `computed`, props, composables and Pinia setup stores
+- Svelte 5 templates: `$state`, `$derived`, `$props` and runes in `.svelte.ts` modules
 - JSON responses from your own Node server, with the columns it read and its lines of code
 - TanStack Query (including structural sharing and `select`), SWR, tRPC with `httpBatchLink` (with or without superjson), Apollo Client and urql
 - GraphQL servers built with graphql-yoga `createSchema`, `makeExecutableSchema` or `new GraphQLSchema`
@@ -147,12 +184,15 @@ In your code:
 
 - Only `.ts` and `.tsx` files are followed. In Next.js, only the App Router is supported.
 - A separate API server is only followed in `.ts`, `.mts` and `.cts` files run with Node. Bun, Deno, `.tsx` server files, files with decorators (such as NestJS) and Fastify routes with a response schema run normally but show no source.
-- Values from other databases or outside APIs, and values written in your code, show "No source found" with the line of code
+- Values from other databases, and values written in your code, show "No source found" with the line of code
 - Kysely: columns from raw `sql`, subqueries, CTEs, unqualified columns in joins, and `selectAll()` across joins show nothing. Raw Postgres SQL is only labelled with node-postgres; expression columns show "raw SQL".
 - Mongoose: no query text; `$group` only after `$match`, `$sort`, `$limit` or `$skip`; models made with `connection.model()` and cursors are not followed
 - Apollo Client results are only followed in its development build, the default in Vite and Next.js dev. Not followed: urql Graphcache, Apollo Server's own `typeDefs`/`resolvers` option (use `makeExecutableSchema`), async resolvers for scalar GraphQL fields, batched GraphQL requests, tRPC `httpBatchStreamLink` and `.output()` validators that copy data. A per-query TanStack Query `structuralSharing` setting turns tracing off for that query.
 - Drizzle 1.0 (still a release candidate) runs normally but its values show no source. With Drizzle 0.45, `db.batch()` and relational `extras` show none either. SQLite and MySQL are only covered by code tests, not a real database.
 - Batch `$transaction([...])` results show no trace
+- Vue: text at a component root, `v-text`/`v-html`, and scalars assigned into `reactive()` objects or option stores are not followed. Svelte: `a?.b.c` chains through `$state`, `{@html}`, `{#await}` values and scalars assigned straight from `await` are not followed.
+- Firestore is only covered by code tests with a fake SDK, not the emulator. Cached Next.js fetches and redirected requests show no method.
+- `hovertrace try` needs a Vite config file, follows only Node processes started by your command, and relies on Vite and Next.js internals: if they change, the app runs without tracing
 - Values added with array methods such as `push`, or assigned through `this` or a longer path (`a.b.c = value`), show no trace
 - Only the `if` (and its `else if` chain) directly around an assignment adds its condition; `switch` cases, loop conditions and `condition && count++` do not
 - A value set with an updater function (`setCount((count) => count + 1)`) shows no trace
